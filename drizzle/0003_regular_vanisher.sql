@@ -1,0 +1,1 @@
+ALTER TABLE `members` ADD `registeredDate` varchar(10);

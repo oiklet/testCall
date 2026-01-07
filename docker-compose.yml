@@ -1,0 +1,71 @@
+version: '3.8'
+
+services:
+  # MySQL 데이터베이스
+  db:
+    image: mysql:8.0
+    container_name: pilates-crm-db
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: pilates_crm
+      MYSQL_USER: pilates_user
+      MYSQL_PASSWORD: pilates_password
+    ports:
+      - "3306:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 20s
+      retries: 10
+
+  # Pilates CRM 애플리케이션
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: pilates-crm-app
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      # 데이터베이스 연결
+      DATABASE_URL: mysql://pilates_user:pilates_password@db:3306/pilates_crm
+      
+      # JWT 시크릿 (변경 필요)
+      JWT_SECRET: your-super-secret-jwt-key-change-this-in-production
+      
+      # OAuth 설정 (마누스 환경 변수, 로컬에서는 비활성화 가능)
+      OAUTH_SERVER_URL: http://localhost:3000
+      VITE_OAUTH_PORTAL_URL: http://localhost:3000
+      VITE_APP_ID: local-dev
+      OWNER_OPEN_ID: admin
+      OWNER_NAME: Admin
+      
+      # Manus 빌트인 API (로컬에서는 사용 안 함)
+      BUILT_IN_FORGE_API_URL: http://localhost:3000
+      BUILT_IN_FORGE_API_KEY: local-dev-key
+      VITE_FRONTEND_FORGE_API_KEY: local-dev-key
+      VITE_FRONTEND_FORGE_API_URL: http://localhost:3000
+      
+      # 애널리틱스 (로컬에서는 사용 안 함)
+      VITE_ANALYTICS_ENDPOINT: http://localhost:3000
+      VITE_ANALYTICS_WEBSITE_ID: local-dev
+      
+      # 앱 정보
+      VITE_APP_TITLE: Pilates CRM
+      VITE_APP_LOGO: /logo.png
+      
+      # 카카오 API (실제 키로 변경 필요)
+      KAKAO_API_KEY: your-kakao-api-key-here
+      
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./storage:/app/storage
+    command: sh -c "pnpm db:push && node server/_core/index.ts"
+
+volumes:
+  db_data:
